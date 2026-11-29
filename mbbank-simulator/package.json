@@ -5,6 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "tunnel": "node scripts/tunnel.js",
+    "tunnel:all": "node scripts/tunnel.js --all",
     "rebrand": "node scripts/rebrand.js",
     "test": "node scripts/smoke-test.js"
   },

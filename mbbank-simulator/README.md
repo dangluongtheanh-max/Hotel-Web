@@ -21,7 +21,26 @@ npm start     # chạy ở http://localhost:4000
 
 ---
 
-## 2. Cách test với điện thoại (ngrok / LAN)
+## 2. Mở port mọi mạng với Cloudflare Tunnel (Khuyên dùng)
+
+Cho phép điện thoại dùng **4G/5G** hoặc **mạng Wi-Fi khác** truy cập vào App MBBank (HTTPS, bật được camera quét QR thật):
+
+```powershell
+cd mbbank-simulator
+npm run tunnel
+```
+*(Hoặc nhấp đúp file [mo-mbbank-cloudflare.bat](mo-mbbank-cloudflare.bat).)*
+
+- Terminal sẽ chạy debug real-time, tự mở `cloudflared` nối tới cổng `4000`, in ra:
+  - Link `https://<id>.trycloudflare.com/mbbank` (và `/mbbank?scan=1`, `/mbbank/admin`)
+  - Mã QR ASCII ngay trên terminal để giơ camera điện thoại quét trực tiếp.
+- Các tuỳ chọn mở rộng:
+  - `npm run tunnel:all` — Mở song song cả cổng `4000` (MBBank) và cổng `8000` (Website SKY HOTEL nếu đang chạy `php -S localhost:8000`).
+  - `node scripts/tunnel.js --port 8000` — Mở bất kỳ port nào qua Cloudflare và in link + QR lên terminal.
+
+---
+
+## 3. Cách test với điện thoại (ngrok / LAN)
 
 ### Quét bằng camera điện thoại (Khuyên dùng `ngrok`)
 Trình duyệt di động yêu cầu **HTTPS** để bật camera quét QR:
@@ -39,7 +58,7 @@ Trình duyệt di động yêu cầu **HTTPS** để bật camera quét QR:
 
 ---
 
-## 3. Biến môi trường tuỳ chọn
+## 4. Biến môi trường tuỳ chọn
 
 - `PORT=4000`: Cổng chạy Node simulator.
 - `MEMO_PREFIX=THANHTOAN`: Tiền tố nội dung chuyển khoản mặc định.

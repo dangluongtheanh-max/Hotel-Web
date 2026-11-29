@@ -118,6 +118,17 @@ class LeTanCheckoutService
         $danhSachDichVu = $detail['danhSachDichVu'];
         $danhSachThanhToan = $detail['danhSachThanhToan'];
 
+        // Đọc CTHD gốc (nếu đã tạo hóa đơn) để giữ nguyên số đêm & đơn giá lúc đặt khi check-out sớm hoặc xem lại
+        $cthdPhongMap = [];
+        if ($hoaDon && !empty($hoaDon['MaHD'])) {
+            foreach ($this->hoaDonRepo->getCTHDByMaHD((string)$hoaDon['MaHD']) as $ctRow) {
+                $ctMaPhong = trim((string)($ctRow['MaPhong'] ?? ''));
+                if ($ctMaPhong !== '' && !isset($cthdPhongMap[$ctMaPhong])) {
+                    $cthdPhongMap[$ctMaPhong] = $ctRow;
+                }
+            }
+        }
+
         // 1. Phân tích chi tiết tiền phòng từng phòng (bỏ qua phòng đã hủy, nhưng ghi nhận phí hủy giữ lại nếu có)
         $danhSachChiTietPhong = [];
         $tamTinhTienPhong = 0;
@@ -140,10 +151,16 @@ class LeTanCheckoutService
             }
             $thoiGianNhan = $p['ThoiGianNhanPhong'];
             $thoiGianTra = $p['ThoiGianTraPhong'];
-            $nhanTs = strtotime($thoiGianNhan);
-            $traTs = strtotime($thoiGianTra);
-            $soDem = max(1, (int)round(($traTs - $nhanTs) / 86400));
-            $donGia = (float)$p['Gia'];
+            $cthdRoom = $cthdPhongMap[$p['MaPhong']] ?? null;
+            if ($cthdRoom && (int)($cthdRoom['SoDem'] ?? 0) > 0) {
+                $soDem = (int)$cthdRoom['SoDem'];
+                $donGia = (float)($cthdRoom['DonGia'] ?? $p['Gia']);
+            } else {
+                $nhanTs = strtotime($thoiGianNhan);
+                $traTs = strtotime($thoiGianTra);
+                $soDem = max(1, (int)round(($traTs - $nhanTs) / 86400));
+                $donGia = (float)$p['Gia'];
+            }
             $thanhTien = $soDem * $donGia;
             $tamTinhTienPhong += $thanhTien;
 
@@ -182,12 +199,8 @@ class LeTanCheckoutService
         $vatPhong = round($tienPhongSauKM * $vatPhongRate, 2);
         $tongTienPhongSauVAT = $tienPhongSauKM + $vatPhong;
 
-        // Chỉ dùng TongTienSauVAT gốc từ HoaDon khi trả toàn bộ phiếu và KHÔNG có phòng đã hủy riêng
-        if (empty($maPhong) && !$hasCancelledRooms && $hoaDon && (float)$hoaDon['TongTienSauVAT'] > 0) {
-            $tienPhongGoc = (float)$hoaDon['TongTienSauVAT'];
-        } else {
-            $tienPhongGoc = $tongTienPhongSauVAT;
-        }
+        // Tiền phòng gốc luôn lấy đúng từ phần phòng (sau KM + VAT) để không cộng trùng dịch vụ đã lưu vào HoaDon
+        $tienPhongGoc = $tongTienPhongSauVAT;
 
         // Phí hủy giữ lại của các phòng đã hủy (cộng vào quyết toán chung của phiếu khi chốt hóa đơn cuối)
         $phiHuyTinhVaoPhieu = (empty($maPhong) || !$hasOtherActiveRooms) ? $phiHuyDaGiu : 0;
@@ -224,8 +237,8 @@ class LeTanCheckoutService
             }
         }
 
-        // 4. Tổng chi phí hợp lệ toàn bộ kỳ lưu trú (Phòng đang ở + Phí hủy giữ lại + Dịch vụ + Phụ phí trễ)
-        $tongChiPhiSauVAT = $tienPhongGoc + $phiHuyTinhVaoPhieu + $tongTienDichVu + $tongPhuPhiTreGio;
+        // 4. Tổng hóa đơn toàn bộ kỳ lưu trú = Tổng tiền phòng (sau VAT) + Tổng tiền dịch vụ (sau VAT) + Phụ phí trễ + Phí hủy giữ lại
+        $tongChiPhiSauVAT = $tienPhongGoc + $phiHuyTinhVaoPhieu + $tongTienDichVuSauVAT + $tongPhuPhiTreGio;
 
         // 5. Số tiền thực thu ròng đã thanh toán trước đó (đã trừ phần hoàn lại nếu từng hủy bớt phòng)
         $tongDaThu = 0;

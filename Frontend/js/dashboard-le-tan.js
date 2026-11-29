@@ -165,10 +165,13 @@ function ltMapCheckoutBill(b) {
     DanhSachDichVu: (b.danhSachDichVu || []).map(ltMapService),
     TongTienPhong: ltNum(b.tongTienPhongSauVAT),
     TongTienDichVu: ltNum(b.tongTienDichVuSauVAT),
+    TongPhiHuyGiuLai: ltNum(b.tongPhiHuyGiuLai),
     TienKhuyenMai: ltNum(b.tienGiamKM),
     PhuThuTraMuon: ltNum(b.tongPhuPhiTreGio),
     SoGioTraMuon: late.reduce((a, x) => Math.max(a, ltNum(x.soGioTre)), 0),
     GhiChuPhuThu: notes.join('; ') || 'Không trễ giờ',
+    TongHoaDon: ltNum(b.tongChiPhiToanBo),
+    DaThanhToan: ltNum(b.daThanhToan),
     TongThanhToan: ltNum(b.conLai)
   });
 }
@@ -1967,6 +1970,7 @@ async function openCheckoutModal(maPNP, viewOnly = false, maPhongTarget = null) 
     }
 
     const b = json.data;
+    b.isViewOnly = Boolean(viewOnly);
     currentCheckoutBillSnapshot = b;
     const rooms = b.DanhSachPhong || [];
     const services = b.DanhSachDichVu || [];
@@ -2066,38 +2070,55 @@ async function openCheckoutModal(maPNP, viewOnly = false, maPhongTarget = null) 
 
       <div style="background: var(--rec-section); border: 1.5px solid var(--rec-gold); border-radius: 12px; padding: 18px 20px;">
         <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13.5px;">
-          <span style="color: var(--rec-muted);">Tổng tiền phòng (${b.SoDemLuuTru} đêm):</span>
+          <span style="color: var(--rec-muted);">Tổng tiền phòng (${b.SoDemLuuTru} đêm${b.TienKhuyenMai > 0 ? `, đã trừ KM ${b.MaKM}: -${formatMoney(b.TienKhuyenMai)}` : ''}):</span>
           <strong>${formatMoney(b.TongTienPhong)}</strong>
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13.5px;">
-          <span style="color: var(--rec-muted);">Tổng tiền dịch vụ phát sinh:</span>
+          <span style="color: var(--rec-muted);">Tổng tiền dịch vụ:</span>
           <strong>${formatMoney(b.TongTienDichVu)}</strong>
         </div>
-        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13.5px;">
-          <span style="color: var(--rec-muted);">Phụ thu trả phòng muộn (${b.SoGioTraMuon} giờ):</span>
-          <strong style="color: ${b.PhuThuTraMuon > 0 ? 'var(--rec-warn)' : 'var(--rec-text)'};">+${formatMoney(b.PhuThuTraMuon)} (${b.GhiChuPhuThu})</strong>
-        </div>
-        ${b.TienKhuyenMai > 0 ? `
-          <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13.5px; color: var(--rec-ok);">
-            <span>Khuyến mãi áp dụng (${b.MaKM}):</span>
-            <strong>-${formatMoney(b.TienKhuyenMai)}</strong>
+        ${b.PhuThuTraMuon > 0 ? `
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13.5px;">
+            <span style="color: var(--rec-muted);">Phụ thu trả phòng muộn (${b.SoGioTraMuon} giờ):</span>
+            <strong style="color: var(--rec-warn);">+${formatMoney(b.PhuThuTraMuon)}</strong>
+          </div>
+        ` : ''}
+        ${b.TongPhiHuyGiuLai > 0 ? `
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13.5px;">
+            <span style="color: var(--rec-muted);">Phí hủy phòng giữ lại:</span>
+            <strong>+${formatMoney(b.TongPhiHuyGiuLai)}</strong>
           </div>
         ` : ''}
         <div style="border-top: 1px solid var(--rec-line); margin-top: 10px; padding-top: 12px; display: flex; justify-content: space-between; align-items: center;">
-          <span style="font-size: 15px; font-weight: 800; color: var(--rec-navy); text-transform: uppercase;">TỔNG QUYẾT TOÁN HÓA ĐƠN:</span>
-          <span style="font-size: 22px; font-weight: 800; color: var(--rec-gold-text);">${formatMoney(b.TongThanhToan)}</span>
+          <span style="font-size: 15px; font-weight: 800; color: var(--rec-navy); text-transform: uppercase;">TỔNG HÓA ĐƠN:</span>
+          <span style="font-size: 22px; font-weight: 800; color: var(--rec-gold-text);">${formatMoney(b.TongHoaDon)}</span>
         </div>
+        ${!viewOnly ? `
+          <div style="border-top: 1px dashed var(--rec-line); margin-top: 10px; padding-top: 10px; display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; font-size: 13px;">
+              <span style="color: var(--rec-muted);">Đã thanh toán trước:</span>
+              <strong style="color: var(--rec-ok);">-${formatMoney(b.DaThanhToan)}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px;">
+              <span style="font-weight: 700; color: var(--rec-navy);">Còn lại cần thanh toán:</span>
+              <strong style="font-size: 16px; color: ${b.TongThanhToan > 0 ? 'var(--rec-warn)' : 'var(--rec-ok)'};">${b.TongThanhToan > 0 ? formatMoney(b.TongThanhToan) : '0 đ (Đã quyết toán đủ)'}</strong>
+            </div>
+          </div>
+        ` : ''}
       </div>
 
-      ${!viewOnly ? `
-        <div style="background: #FFFFFF; border: 1px solid var(--rec-line); border-radius: 12px; padding: 16px 20px;">
+      <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
+        <button type="button" class="btn btn-xs btn-sky" onclick="printCheckoutInvoice()">
+          🖨️ Xem &amp; In Hóa Đơn A4
+        </button>
+      </div>
+
+      ${!viewOnly && b.TongThanhToan > 0 ? `
+        <div style="background: #FFFFFF; border: 1px solid var(--rec-line); border-radius: 12px; padding: 16px 20px; margin-top: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
             <div style="font-size: 13.5px; font-weight: 800; color: var(--rec-navy); text-transform: uppercase;">
-              💳 Phương thức thanh toán quyết toán tại quầy
+              💳 Phương thức thanh toán quyết toán tại quầy (${formatMoney(b.TongThanhToan)})
             </div>
-            <button type="button" class="btn btn-xs btn-sky" onclick="printCheckoutInvoice()">
-              🖨️ Xem &amp; In Hóa Đơn A4
-            </button>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
@@ -2311,11 +2332,15 @@ function printCheckoutInvoice() {
       ` : ''}
 
       <div class="summary">
-        <div class="sum-row"><span>Tổng tiền phòng:</span><strong>${formatMoney(b.TongTienPhong)}</strong></div>
-        <div class="sum-row"><span>Dịch vụ phát sinh:</span><strong>${formatMoney(b.TongTienDichVu)}</strong></div>
-        <div class="sum-row"><span>Phụ thu trả muộn (${b.SoGioTraMuon}h):</span><strong>+${formatMoney(b.PhuThuTraMuon)}</strong></div>
-        ${b.TienKhuyenMai > 0 ? `<div class="sum-row"><span>Khuyến mãi (${b.MaKM}):</span><strong>-${formatMoney(b.TienKhuyenMai)}</strong></div>` : ''}
-        <div class="sum-total"><span>TỔNG THANH TOÁN:</span><span>${formatMoney(b.TongThanhToan)}</span></div>
+        <div class="sum-row"><span>Tổng tiền phòng (${b.SoDemLuuTru} đêm):</span><strong>${formatMoney(b.TongTienPhong)}</strong></div>
+        <div class="sum-row"><span>Tổng tiền dịch vụ:</span><strong>${formatMoney(b.TongTienDichVu)}</strong></div>
+        ${b.PhuThuTraMuon > 0 ? `<div class="sum-row"><span>Phụ thu trả muộn (${b.SoGioTraMuon}h):</span><strong>+${formatMoney(b.PhuThuTraMuon)}</strong></div>` : ''}
+        ${b.TongPhiHuyGiuLai > 0 ? `<div class="sum-row"><span>Phí hủy giữ lại:</span><strong>+${formatMoney(b.TongPhiHuyGiuLai)}</strong></div>` : ''}
+        <div class="sum-total"><span>TỔNG HÓA ĐƠN:</span><span>${formatMoney(b.TongHoaDon)}</span></div>
+        ${!b.isViewOnly ? `
+          <div class="sum-row" style="margin-top: 8px; padding-top: 6px; border-top: 1px dashed #E3DED2;"><span>Đã thanh toán:</span><strong>-${formatMoney(b.DaThanhToan)}</strong></div>
+          <div class="sum-row"><span>Còn lại cần thanh toán:</span><strong>${formatMoney(b.TongThanhToan)}</strong></div>
+        ` : ''}
       </div>
 
       <div class="sign-row">

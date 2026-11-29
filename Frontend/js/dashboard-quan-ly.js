@@ -3772,11 +3772,10 @@
         selectRevenueType(tab);
     }
 
-    // Cập nhật thẻ tổng quan toàn khách sạn (4 KPI chính + biểu đồ cột so sánh)
+    // Cập nhật thẻ tổng quan toàn khách sạn (3 KPI chính + biểu đồ cột so sánh)
     function updateCombinedKPI() {
         const roomRev = Number(appState.revenueStats.roomData?.tong_doanh_thu_phong || 0);
         const serviceRev = Number(appState.revenueStats.serviceData?.tong_doanh_thu_dich_vu || 0);
-        const totalNights = Number(appState.revenueStats.roomData?.tong_so_dem || 0);
         const totalRev = roomRev + serviceRev;
 
         const kpiTotal = document.getElementById('kpiCombinedTotalRev');
@@ -3784,9 +3783,6 @@
         const kpiRoomShare = document.getElementById('kpiCombinedRoomShare');
         const kpiService = document.getElementById('kpiCombinedServiceRev');
         const kpiServiceShare = document.getElementById('kpiCombinedServiceShare');
-        const kpiRoomsUsed = document.getElementById('kpiDashRoomsUsed');
-        const kpiRatio = document.getElementById('kpiCombinedRatio');
-        const kpiRatioDesc = document.getElementById('kpiCombinedRatioDesc');
 
         if (kpiTotal) kpiTotal.textContent = formatMoney(totalRev);
         const kpiTotalSub = document.getElementById('kpiCombinedTotalSub');
@@ -3800,22 +3796,12 @@
         }
         if (kpiRoom) kpiRoom.textContent = formatMoney(roomRev);
         if (kpiService) kpiService.textContent = formatMoney(serviceRev);
-        if (kpiRoomsUsed) kpiRoomsUsed.textContent = `${totalNights} đêm`;
 
         const roomPct = totalRev > 0 ? (roomRev / totalRev * 100) : 0;
         const servicePct = totalRev > 0 ? (serviceRev / totalRev * 100) : 0;
 
         if (kpiRoomShare) kpiRoomShare.textContent = `Chiếm ${roomPct.toFixed(2)}% tổng doanh thu`;
         if (kpiServiceShare) kpiServiceShare.textContent = `Chiếm ${servicePct.toFixed(2)}% tổng doanh thu`;
-
-        if (kpiRatio) {
-            kpiRatio.textContent = `${roomPct.toFixed(0)}% Phòng / ${servicePct.toFixed(0)}% DV`;
-        }
-        if (kpiRatioDesc) {
-            kpiRatioDesc.textContent = totalNights > 0
-                ? 'Tổng số đêm phòng đã sử dụng trong kỳ'
-                : 'Chưa có phòng sử dụng trong kỳ lọc này';
-        }
 
         renderRevenueCompareChart(roomRev, serviceRev);
     }

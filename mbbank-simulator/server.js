@@ -25,6 +25,8 @@ const TTL = Number(process.env.PAYMENT_TTL_MS || 10 * 60 * 1000);
 const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 
 const DEFAULT_HOTEL_WEBHOOK_URLS = [
+  'http://localhost:8000/Backend/public/index.php/thanhtoan/webhook',
+  'http://[::1]:8000/Backend/public/index.php/thanhtoan/webhook',
   'http://127.0.0.1:8000/Backend/public/index.php/thanhtoan/webhook',
   'http://127.0.0.1/HotelWeb-final/Backend/public/index.php/thanhtoan/webhook',
   'http://127.0.0.1/Backend/public/index.php/thanhtoan/webhook',
@@ -45,6 +47,10 @@ app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-mbbank-secret');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
+  if (process.env.DEBUG_HTTP === '1' && !/\.(png|jpg|jpeg|svg|css|js|ico|woff2?)$/i.test(req.path)) {
+    const ip = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    console.log(`[http] ${req.method} ${req.originalUrl} (from ${ip})`);
+  }
   next();
 });
 
@@ -88,7 +94,7 @@ async function forwardToHotelWebhook(record) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(2500),
       });
       const text = await resp.text();
       let json = null;
@@ -254,6 +260,8 @@ if (require.main === module) {
     }
     console.log(`Nội dung CK chuẩn: "${MEMO_PREFIX} <MaHD>" (VD: "THANHTOAN HD0001")`);
     console.log(`Forward webhook PHP: ${getHotelWebhookUrls().join(' -> ')}`);
+
+    if (process.env.QUIET_BANNER === '1') return;
 
     const qrTarget = (process.env.PUBLIC_URL || '').trim() || lanUrls[0] || `http://localhost:${PORT}/mbbank`;
     try {
