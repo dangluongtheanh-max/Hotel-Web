@@ -9,6 +9,7 @@ Dự án hệ thống đặt phòng & quản lý khách sạn **SKY HOTEL**, k�
 - **PHP `>= 8.1`** (bật extension `pdo_mysql`, `mbstring`, `openssl` — có sẵn khi cài XAMPP).
 - **MySQL / MariaDB** (mặc định cổng `3306`).
 - **Composer** (chỉ cần nếu chưa có sẵn thư mục `Backend/vendor/`).
+- **Node.js** *(tùy chọn, chỉ cần khi chạy `mbbank-simulator/` để kiểm thử thanh toán VietQR & webhook)*.
 
 ---
 
@@ -17,19 +18,24 @@ Dự án hệ thống đặt phòng & quản lý khách sạn **SKY HOTEL**, k�
 ```text
 HotelWeb/
 ├── Backend/                 # API PHP (PSR-4), cấu hình .env, vendor/
-│   ├── config/database.php  # Đọc DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD
+│   ├── app/                 # 11 phân hệ nghiệp vụ (Routes/Controllers/Services/Repositories/Models)
+│   ├── config/Database.php  # Đọc DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD
 │   ├── public/index.php     # Entry point API (/Backend/public/index.php)
 │   ├── .env.example         # Mẫu biến môi trường (DB + Gmail SMTP)
 │   └── composer.json        # Dependencies: vlucas/phpdotenv, phpmailer/phpmailer
-├── Database/                # Script khởi tạo & dữ liệu mẫu MySQL
+├── Database/                # Script khởi tạo, dữ liệu mẫu & migration MySQL
 │   ├── hotel_booking.sql
 │   ├── data.sql
 │   ├── add_tai_khoan_otp.sql
-│   └── migrate_booking_status.php
+│   ├── migrations/          # Migration nâng cấp loại phòng & hoàn tiền
+│   ├── migrate_booking_status.php
+│   └── migrate_cancellation_refund.php
 ├── Frontend/                # Giao diện chính SKY HOTEL (SPA iframe shell)
 │   ├── index.html           # Điểm vào chính của giao diện
-│   ├── css/, js/, pages/    # Tài nguyên & các trang Khách hàng / Lễ tân / Quản lý
-└── Test/                    # Các script PHP kiểm tra DB & API
+│   └── css/, js/, pages/    # Tài nguyên & các trang Khách hàng / Lễ tân / Quản lý
+├── mbbank-simulator/        # App Node.js giả lập MBBank VietQR & đối soát webhook (tùy chọn)
+├── tools/                   # Script hỗ trợ (dong-goi.ps1 đóng gói mã nguồn)
+└── uploads/                 # Tệp tải lên (hình ảnh hạng phòng...)
 ```
 
 ---
@@ -39,13 +45,15 @@ HotelWeb/
 ### Bước 1: Khởi tạo cơ sở dữ liệu MySQL
 
 1. Mở **XAMPP Control Panel** và bật **MySQL** (hoặc khởi động dịch vụ MySQL/MariaDB trên máy).
-2. Mở **phpMyAdmin** (`http://localhost/phpmyadmin`) hoặc MySQL CLI, tạo database `hotel_booking` (UTF-8 `utf8mb4_unicode_ci`) và import lần lượt 3 file sau:
+2. Mở **phpMyAdmin** (`http://localhost/phpmyadmin`) hoặc MySQL CLI, tạo database `hotel_booking` (UTF-8 `utf8mb4_unicode_ci`) và import lần lượt các file sau:
    1. `Database/hotel_booking.sql`
    2. `Database/data.sql`
    3. `Database/add_tai_khoan_otp.sql`
-3. *(Tùy chọn)* Nếu nâng cấp từ dữ liệu cũ, chạy thêm script đồng bộ trạng thái đặt phòng:
+   4. `Database/migrations/2026_11_15_upgrade_loai_phong_amenities_images.sql` *(nâng cấp thư viện tiện nghi, ảnh và thông số loại phòng)*
+3. *(Tùy chọn)* Nếu nâng cấp từ dữ liệu cũ, chạy thêm các script đồng bộ:
    ```powershell
    php Database/migrate_booking_status.php
+   php Database/migrate_cancellation_refund.php
    ```
 
 ### Bước 2: Cấu hình biến môi trường (`Backend/.env`)
@@ -97,6 +105,15 @@ Sau đó mở trình duyệt và truy cập:
 2. Bật **Apache** và **MySQL** trong XAMPP Control Panel.
 3. Truy cập trình duyệt tại: `http://localhost/HotelWeb/Frontend/`.
 
+#### *(Tùy chọn)* Chạy app giả lập MBBank VietQR (`mbbank-simulator/`)
+Dùng khi cần kiểm thử luồng quét QR và đối soát webhook thanh toán tự động (xem chi tiết tại [mbbank-simulator/README.md](mbbank-simulator/README.md)):
+
+```powershell
+cd mbbank-simulator
+npm install   # chỉ cần chạy lần đầu
+npm start     # chạy ở http://localhost:4000/mbbank
+```
+
 ---
 
 ## 4. Kiểm tra nhanh & Lưu ý
@@ -114,5 +131,5 @@ Sau đó mở trình duyệt và truy cập:
 
 - **Tắt chế độ debug khi chạy thật:** Đổi `APP_DEBUG=false` (và `APP_ENV=production`) trong `Backend/.env` để tránh lộ thông tin lỗi/stack trace ra ngoài.
 - **Bảo vệ `Backend/.env` và khóa bí mật:** Không chia sẻ hoặc commit `Backend/.env` lên Git; nếu lỡ lộ **App Password Gmail** (`MAIL_PASSWORD`), hãy thu hồi ngay trong tài khoản Google và tạo App Password mới.
-- **Cẩn trọng khi chạy `php -S localhost:8000` từ thư mục gốc:** Ở chế độ này, mọi tệp dưới thư mục gốc đều có thể bị truy cập trực tiếp qua web, bao gồm cả `Backend/.env` và các tệp kiểm thử (`Test/`, `Backend/test_*.php`). Cách chạy này chỉ phù hợp cho **môi trường demo/nội bộ**; khi triển khai thực tế cần cấu hình document root riêng (chỉ trỏ vào `Frontend/` hoặc `Backend/public/` và chặn truy cập các tệp cấu hình nhạy cảm).
+- **Cẩn trọng khi chạy `php -S localhost:8000` từ thư mục gốc:** Ở chế độ này, mọi tệp dưới thư mục gốc đều có thể bị truy cập trực tiếp qua web, bao gồm cả `Backend/.env` và các tệp kiểm thử (`Backend/test_*.php`). Cách chạy này chỉ phù hợp cho **môi trường demo/nội bộ**; khi triển khai thực tế cần cấu hình document root riêng (chỉ trỏ vào `Frontend/` hoặc `Backend/public/` và chặn truy cập các tệp cấu hình nhạy cảm).
 - **Hạn chế đã biết (sẽ củng cố ở bước sau):** Cơ chế token đăng nhập, phân quyền và xác thực webhook thanh toán hiện ở mức phục vụ demo và sẽ được tăng cường bảo mật ở giai đoạn tiếp theo.
